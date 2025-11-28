@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="container admin-dashboard">
+    <div class="dashboard-header">
+        <div>
+            <h1>Admin Dashboard</h1>
+            <p class="subtitle">Manage quizzes and review participant activity</p>
+        </div>
+        <div class="header-actions">
+            <a href="{% url 'create_quiz' %}" class="btn btn-primary">➕ Create Quiz</a>
+            <a href="/admin/" class="btn btn-outline-secondary">Django Admin</a>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <section class="card">
+            <h2>Top Participants</h2>
+            <p class="card-subtitle">Users with the most completed quizzes</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th class="text-end">Quizzes Taken</th>
+                            <th class="text-end">Total Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in user_stats %}
+                        <tr>
+                            <td>{{ u.user__username }}</td>
+                            <td class="text-end">{{ u.quizzes_taken }}</td>
+                            <td class="text-end">{{ u.total_score|default:"0" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-muted">No quiz attempts yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Quiz Overview</h2>
+            <p class="card-subtitle">Recent quizzes and participation</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Quiz</th>
+                            <th>Status</th>
+                            <th class="text-end">Attempts</th>
+                            <th class="text-end">Total Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for q in quiz_stats %}
+                        <tr>
+                            <td>{{ q.title }}</td>
+                            <td>{{ q.status|title }}</td>
+                            <td class="text-end">{{ q.attempts }}</td>
+                            <td class="text-end">{{ q.total_score|default:"0" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-muted">No quizzes created yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <section class="card mt-4">
+        <h2>Re-attempt Requests</h2>
+        <p class="card-subtitle">Approve or reject user requests to re-attempt quizzes (one extra attempt only)</p>
+        <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Quiz</th>
+                        <th>Requested At</th>
+                        <th>Reason</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in pending_reattempts %}
+                    <tr>
+                        <td>{{ r.user.username }}</td>
+                        <td>{{ r.quiz.title }}</td>
+                        <td>{{ r.created_at|date:"M d, Y H:i" }}</td>
+                        <td>{{ r.reason|default:"-" }}</td>
+                        <td class="text-end">
+                            <form method="post" action="{% url 'handle_reattempt_request' r.pk %}" style="display:inline-block; margin-right:4px;">
+                                {% csrf_token %}
+                                <input type="hidden" name="decision" value="approve">
+                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                            </form>
+                            <form method="post" action="{% url 'handle_reattempt_request' r.pk %}" style="display:inline-block;">
+                                {% csrf_token %}
+                                <input type="hidden" name="decision" value="reject">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-muted">No pending re-attempt requests.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card mt-4">
+        <h2>Recent Activity</h2>
+        <p class="card-subtitle">Latest quiz joins and completions</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Quiz</th>
+                        <th>Joined</th>
+                        <th>Finished</th>
+                        <th class="text-end">Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in recent_entries %}
+                    <tr>
+                        <td>{{ e.user.username }}</td>
+                        <td>{{ e.quiz.title }}</td>
+                        <td>{{ e.joined_at|date:"M d, Y H:i" }}</td>
+                        <td>
+                            {% if e.finished_at %}
+                                {{ e.finished_at|date:"M d, Y H:i" }}
+                            {% else %}
+                                <span class="badge bg-warning text-dark">In progress</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ e.score }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-muted">No activity yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<style>
+.admin-dashboard {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.dashboard-header h1 {
+    margin: 0;
+    font-weight: 700;
+}
+
+.dashboard-header .subtitle {
+    margin: 0.25rem 0 0;
+    color: #6b7280;
+}
+
+.header-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+}
+
+.card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.card h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.card-subtitle {
+    margin: 0.3rem 0 0.8rem;
+    color: #9ca3af;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 768px) {
+    .dashboard-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .header-actions {
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+}
+</style>
+{% endblock %}
+
+
